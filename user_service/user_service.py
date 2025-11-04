@@ -1,53 +1,82 @@
 from fastapi import FastAPI, HTTPException, status, Depends
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
-from db.database import get_db
-from schemas import User, UserCreate, UserUpdate
+from db.database import get_db, create_db_tables
+from schemas import User, UserCreate, UserUpdate, UUID4
 import db.crud as crud
-from db.database import create_db_tables
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("USER-SERVICE: start")
+    await create_db_tables()
+    print("USER-SERVICE: tables created")
+    yield
+    print("USER-SERVICE: stop")
+
 
 app = FastAPI(
     title="User Management Microservice",
-    description="Provides CRUD operations for user accounts using PostgreSQL.",
-    version="1.0"
+    description="Provides CRUD operations for user accounts.",
+    version="1.0",
+    lifespan=lifespan,
 )
-@app.on_event("startup")
-async def on_startup():
-    print("Running startup logic...")
-    await create_db_tables()
-    print("Startup logic complete.")
 
-@app.post("/users", response_model=User, status_code=status.HTTP_201_CREATED, tags=["User CRUD"])
+
+@app.post(
+    "/", response_model=User, status_code=status.HTTP_201_CREATED, tags=["User CRUD"]
+)
 async def create_user_endpoint(user: UserCreate, db: AsyncSession = Depends(get_db)):
-    if await crud.get_user_by_username(db, user.username):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username already exists")
-
-    new_user = await crud.create_user(db, user.model_dump())
+    user_data = user.model_dump()
+    new_user = await crud.create_user(db, user_data)
     return new_user
 
-@app.get("/users", response_model=List[User], tags=["User CRUD"])
+
+@app.get("/", response_model=List[User], tags=["User CRUD"])
 async def read_users_endpoint(db: AsyncSession = Depends(get_db)):
     return await crud.get_users(db)
 
-@app.get("/users/{user_id}", response_model=User, tags=["User CRUD"])
-async def read_user_endpoint(user_id: int, db: AsyncSession = Depends(get_db)):
-    user = await crud.get_user_by_id(db, user_id)
+
+@app.get("/by-username/{username}", response_model=User, tags=["User CRUD (Internal)"])
+async def read_user_by_username_endpoint(
+    username: str, db: AsyncSession = Depends(get_db)
+):
+    user = await crud.get_user_by_username(db, username)
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
     return user
 
-@app.put("/users/{user_id}", response_model=User, tags=["User CRUD"])
-async def update_user_endpoint(user_id: int, user_update: UserUpdate, db: AsyncSession = Depends(get_db)):
+
+@app.get("/{user_uuid}", response_model=User, tags=["User CRUD"])
+async def read_user_endpoint(user_uuid: UUID4, db: AsyncSession = Depends(get_db)):
+    user = await crud.get_user_by_uuid(db, user_uuid)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    return user
+
+
+@app.put("/{user_uuid}", response_model=User, tags=["User CRUD"])
+async def update_user_endpoint(
+    user_uuid: UUID4, user_update: UserUpdate, db: AsyncSession = Depends(get_db)
+):
     update_data = user_update.model_dump(exclude_unset=True)
-    
-    updated_user = await crud.update_user(db, user_id, update_data)
-    
+    updated_user = await crud.update_user(db, user_uuid, update_data)
     if not updated_user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
     return updated_user
 
-@app.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["User CRUD"])
-async def delete_user_endpoint(user_id: int, db: AsyncSession = Depends(get_db)):
-    if not await crud.delete_user(db, user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+@app.delete("/{user_uuid}", status_code=status.HTTP_204_NO_CONTENT, tags=["User CRUD"])
+async def delete_user_endpoint(user_uuid: UUID4, db: AsyncSession = Depends(get_db)):
+    if not await crud.delete_user(db, user_uuid):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
     return

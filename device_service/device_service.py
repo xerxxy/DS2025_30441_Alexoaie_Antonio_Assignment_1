@@ -1,48 +1,150 @@
-
-from fastapi import FastAPI, HTTPException, status, Depends
-from typing import List
+from fastapi import FastAPI, HTTPException, status, Depends, Header
+from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from db.database import get_db
-from schemas import Device, DeviceCreate, DeviceUpdate
+from contextlib import asynccontextmanager
+from pydantic import UUID4
+from db.database import get_db, create_db_tables
+from schemas import Device, DeviceCreate, DeviceUpdate, DeviceAssign
 import db.crud as crud
+
+
+async def get_current_user_role(x_user_role: Optional[str] = Header(None)) -> str:
+    if not x_user_role:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Header X-User-Role lipsă"
+        )
+    return x_user_role
+
+
+async def get_current_user_uuid(x_user_uuid: Optional[str] = Header(None)) -> UUID4:
+    if not x_user_uuid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Header X-User-Uuid lipsă"
+        )
+    try:
+        return UUID4(x_user_uuid)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Header X-User-Uuid invalid",
+        )
+
+
+async def is_admin(role: str = Depends(get_current_user_role)):
+    if role.lower() != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nu aveți permisiunea de admin",
+        )
+    return True
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("DEVICE-SERVICE: startup")
+    await create_db_tables()
+    print("DEVICE-SERVICE: tables created")
+    yield
+    print("DEVICE-SERVICE: stop")
+
+
 app = FastAPI(
     title="Device Management Microservice",
     description="Provides CRUD operations for devices using PostgreSQL.",
-    version="1.0"
+    version="1.0",
+    lifespan=lifespan,
 )
 
-@app.post("/devices", response_model=Device, status_code=status.HTTP_201_CREATED, tags=["Device CRUD (Admin)"])
-async def create_device_endpoint(device: DeviceCreate, db: AsyncSession = Depends(get_db)):
+
+@app.post(
+    "/",
+    response_model=Device,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Device CRUD (Admin)"],
+)
+async def create_device_endpoint(
+    device: DeviceCreate,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
     new_device = await crud.create_device(db, device.model_dump())
     return new_device
 
-@app.get("/devices/all", response_model=List[Device], tags=["Device CRUD (Admin)"])
-async def read_all_devices_endpoint(db: AsyncSession = Depends(get_db)):
+
+@app.get("/all", response_model=List[Device], tags=["Device CRUD (Admin)"])
+async def read_all_devices_endpoint(
+    db: AsyncSession = Depends(get_db), admin_check: bool = Depends(is_admin)
+):
     return await crud.get_devices(db)
 
-@app.get("/devices/{device_id}", response_model=Device, tags=["Device CRUD (Admin)"])
-async def read_device_endpoint(device_id: int, db: AsyncSession = Depends(get_db)):
-    device = await crud.get_device_by_id(db, device_id)
-    if not device:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
-    return device
 
-@app.put("/devices/{device_id}", response_model=Device, tags=["Device CRUD (Admin)"])
-async def update_device_endpoint(device_id: int, device_update: DeviceUpdate, db: AsyncSession = Depends(get_db)):
-    update_data = device_update.model_dump(exclude_unset=True)
-    
-    updated_device = await crud.update_device(db, device_id, update_data)
-    
+@app.put("/{device_uuid}/assign", response_model=Device, tags=["Device CRUD (Admin)"])
+async def assign_device_endpoint(
+    device_uuid: UUID4,
+    assignment: DeviceAssign,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
+    updated_device = await crud.assign_device_to_user(
+        db, device_uuid, assignment.user_uuid
+    )
     if not updated_device:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Dispozitivul nu a fost găsit"
+        )
     return updated_device
 
-@app.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Device CRUD (Admin)"])
-async def delete_device_endpoint(device_id: int, db: AsyncSession = Depends(get_db)):
-    if not await crud.delete_device(db, device_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+
+@app.get("/{device_uuid}", response_model=Device, tags=["Device CRUD (Admin)"])
+async def read_device_endpoint(
+    device_uuid: UUID4,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
+    device = await crud.get_device_by_uuid(db, device_uuid)
+    if not device:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Device not found"
+        )
+    return device
+
+
+@app.put("/{device_uuid}", response_model=Device, tags=["Device CRUD (Admin)"])
+async def update_device_endpoint(
+    device_uuid: UUID4,
+    device_update: DeviceUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
+    update_data = device_update.model_dump(exclude_unset=True)
+    updated_device = await crud.update_device(db, device_uuid, update_data)
+    if not updated_device:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Device not found"
+        )
+    return updated_device
+
+
+@app.delete(
+    "/{device_uuid}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Device CRUD (Admin)"],
+)
+async def delete_device_endpoint(
+    device_uuid: UUID4,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
+    if not await crud.delete_device(db, device_uuid):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Device not found"
+        )
     return
 
-@app.get("/devices/user/{user_id}", response_model=List[Device], tags=["Device Read (Client)"])
-async def read_devices_for_user_endpoint(user_id: int, db: AsyncSession = Depends(get_db)):
-    return await crud.get_devices_by_user(db, user_id)
+
+@app.get("/my-devices", response_model=List[Device], tags=["Device Read (Client)"])
+async def read_my_devices_endpoint(
+    db: AsyncSession = Depends(get_db),
+    current_user_uuid: UUID4 = Depends(get_current_user_uuid),
+):
+    return await crud.get_devices_by_user_uuid(db, current_user_uuid)

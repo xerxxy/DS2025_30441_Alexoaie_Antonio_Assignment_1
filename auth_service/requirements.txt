@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+pydantic
+requests
+sqlalchemy
+asyncpg
+databases
+python-dotenv
+pydantic
+pydantic-settings
+passlib
+python-jose[cryptography]
+httpx
+python-multipart

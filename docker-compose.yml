@@ -1,15 +1,30 @@
-version: '3.8'
+version: "3.9"
 
 services:
-  db:
+  traefik:
+    image: traefik:v3.1
+    command:
+      - "--log.level=DEBUG"
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--entrypoints.web.address=:80"
+      - "--experimental.plugins.jwtValidation.moduleName=github.com/legege/jwt-validation-middleware"
+      - "--experimental.plugins.jwtValidation.version=v0.2.1"
+    ports:
+      - "80:80"       
+      - "8080:8080"  
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./plugins-storage:/plugins-storage
+  db1:
     image: postgres:16-alpine
     restart: always
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD:-ovid1111}
-      POSTGRES_DB: energy_management
+      POSTGRES_DB: user_db
     ports:
-      - "5432:5432"
+      - "5442:5432" 
     volumes:
       - postgres_data:/var/lib/postgresql/data/
     healthcheck:
@@ -18,13 +33,125 @@ services:
       timeout: 5s
       retries: 5
 
+  db2:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ovid1111}
+      POSTGRES_DB: device_db
+    ports:
+      - "5443:5432"
+    volumes:
+      - device_db_data:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  db_auth:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ovid1111}
+      POSTGRES_DB: credentials_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  frontend-service:
+    build:
+      context: ./frontend 
+      dockerfile: Dockerfile
+    restart: always
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`localhost`)"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      - "traefik.http.routers.frontend.entrypoints=web"
+
+  
+  auth-service:
+    build: 
+      context: ./auth_service
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      db_auth:
+        condition: service_healthy
+      user-service: 
+        condition: service_started 
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://postgres:ovid1111@db_auth:5432/credentials_db"
+      USER_SERVICE_URL: "http://user-service:8000"
+      JWT_SECRET_KEY: "ALEGE_UN_SECRET_FOARTE_PUTERNIC_AICI_schimba_asta"
+      ALGORITHM: "HS256"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.auth-service.rule=Host(`localhost`) && PathPrefix(`/api/auth`)"
+      - "traefik.http.services.auth-service.loadbalancer.server.port=8000"
+      
+      - "traefik.http.middlewares.auth-stripprefix.stripprefix.prefixes=/api/auth"
+      - "traefik.http.routers.auth-service.middlewares=auth-stripprefix@docker"
+      - "traefik.http.routers.auth-service.priority=10"
+
   user-service:
     build: 
       context: ./user_service
       dockerfile: Dockerfile
     restart: always
-    ports:
-      - "8000:8000"
+    depends_on:
+      db1:
+        condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:ovid1111@db:5432/energy_management
+      DATABASE_URL: "postgresql+asyncpg://postgres:ovid1111@db1:5432/user_db"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.user-service.rule=Host(`localhost`) && PathPrefix(`/api/users`)"
+      - "traefik.http.services.user-service.loadbalancer.server.port=8000"
+      
+      - "traefik.http.middlewares.user-stripprefix.stripprefix.prefixes=/api/users"
+      - "traefik.http.routers.user-service.middlewares=jwt-val@docker,user-stripprefix@docker"
+      - "traefik.http.routers.user-service.priority=10"
 
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=ALEGE_UN_SECRET_FOARTE_PUTERNIC_AICI_schimba_asta"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.signingMethod=HS256"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.authHeader=true"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.claims=role"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.requiredClaim.role=admin,client"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.payloadHeaders.X-User-Uuid=uuid"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.payloadHeaders.X-User-Role=role"
+
+  device-service:
+    build: 
+      context: ./device_service
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      db2:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://postgres:ovid1111@db2:5432/device_db"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.device-service.rule=Host(`localhost`) && PathPrefix(`/api/devices`)"
+      - "traefik.http.services.device-service.loadbalancer.server.port=8001"
+      
+      - "traefik.http.middlewares.device-stripprefix.stripprefix.prefixes=/api/devices"
+      - "traefik.http.routers.device-service.middlewares=jwt-val@docker,device-stripprefix@docker"
+      - "traefik.http.routers.device-service.priority=10"
+
+volumes:
+  postgres_data:
+  device_db_data:
+  auth_db_data:
+  plugins-storage:

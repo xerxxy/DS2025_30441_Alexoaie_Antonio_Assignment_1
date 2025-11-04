@@ -1,10 +1,14 @@
-from sqlalchemy import Column, Integer, String, Float, Enum
-from schemas import UserRole
+import uuid
+from sqlalchemy import Column, String, Float, ForeignKey
+from sqlalchemy.dialects.postgresql import UUID
 from db.database import Base
+
 
 class DeviceModel(Base):
     __tablename__ = "devices"
-    id = Column(Integer, primary_key=True, index=True)
+
+    uuid = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+
     name = Column(String, index=True, nullable=False)
     max_consumption = Column(Float, nullable=False)
-    user_id = Column(Integer, nullable=True)
+    user_uuid = Column(UUID(as_uuid=True), index=True, nullable=True)
