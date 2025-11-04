@@ -34,7 +34,15 @@ async def is_admin(role: str = Depends(get_current_user_role)):
     if role.lower() != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Nu aveți permisiunea de admin",
+            detail="nu sunteti admin la naiba",
+        )
+    return True
+
+async def is_client(role: str = Depends(get_current_user_role)):
+    if role.lower() != "client":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nu aveți permisiunea de client",
         )
     return True
 
@@ -55,6 +63,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.get("/my-devices", response_model=List[Device], tags=["Device Read (Client)"])
+async def read_my_devices_endpoint(
+    db: AsyncSession = Depends(get_db),
+    current_user_uuid: UUID4 = Depends(get_current_user_uuid),
+    client_check: bool = Depends(is_client),
+):
+    print(f"Received request with role: {client_check}")
+    print(f"User UUID: {current_user_uuid}")
+    
+    devices = await crud.get_devices_by_user_uuid(db, current_user_uuid)
+    if not devices:
+        return []
+    return devices
 
 @app.post(
     "/",
@@ -142,9 +163,3 @@ async def delete_device_endpoint(
     return
 
 
-@app.get("/my-devices", response_model=List[Device], tags=["Device Read (Client)"])
-async def read_my_devices_endpoint(
-    db: AsyncSession = Depends(get_db),
-    current_user_uuid: UUID4 = Depends(get_current_user_uuid),
-):
-    return await crud.get_devices_by_user_uuid(db, current_user_uuid)

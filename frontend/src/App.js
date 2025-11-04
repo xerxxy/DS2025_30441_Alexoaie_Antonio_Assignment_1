@@ -100,7 +100,6 @@ function CreateUserForm({ onUserCreated, onError }) {
   );
 }
 
-// --- Componenta Client Dashboard (Neschimbată) ---
 function ClientDashboard() {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -142,14 +141,12 @@ function ClientDashboard() {
   );
 }
 
-// --- Componenta ADMIN DASHBOARD (MODIFICATĂ COMPLET) ---
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(''); // Eroare globală pentru dashboard
 
-  // Stare pentru formulare
   const [newDeviceName, setNewDeviceName] = useState('');
   const [newDeviceConsumption, setNewDeviceConsumption] = useState(0);
   const [assignDeviceUuid, setAssignDeviceUuid] = useState('');
@@ -322,7 +319,6 @@ function AdminDashboard() {
 }
 
 
-// --- Componenta Principală (Neschimbată) ---
 function App() {
   const [user, setUser] = useState(null);
   

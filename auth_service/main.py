@@ -60,7 +60,6 @@ async def get_user_by_username(username: str) -> Optional[UserResponse]:
 async def register_user(
     request: RegisterRequest,
     db: AsyncSession = Depends(get_db),
-    admin_check: bool = Depends(is_admin),
 ):
 
     existing_user = await get_user_by_username(request.username)
