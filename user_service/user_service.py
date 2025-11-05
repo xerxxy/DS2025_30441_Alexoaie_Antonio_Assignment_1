@@ -21,6 +21,7 @@ app = FastAPI(
     description="Provides CRUD operations for user accounts.",
     version="1.0",
     lifespan=lifespan,
+    docs_url="/api-docs"
 )
 
 

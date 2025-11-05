@@ -60,8 +60,22 @@ app = FastAPI(
     title="Device Management Microservice",
     description="Provides CRUD operations for devices using PostgreSQL.",
     version="1.0",
+    docs_url="/api-docs",
     lifespan=lifespan,
 )
+
+@app.put(
+    "/deassign-by-user/{user_uuid}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Device CRUD (Admin)"],
+)
+async def deassign_devices_by_user_endpoint(
+    user_uuid: UUID4,
+    db: AsyncSession = Depends(get_db),
+    admin_check: bool = Depends(is_admin),
+):
+    await crud.deassign_devices_by_user(db, user_uuid)
+    return
 
 @app.get("/my-devices", response_model=List[Device], tags=["Device Read (Client)"])
 async def read_my_devices_endpoint(

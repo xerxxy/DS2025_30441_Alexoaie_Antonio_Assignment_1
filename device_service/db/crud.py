@@ -58,6 +58,17 @@ async def delete_device(db: AsyncSession, device_uuid: UUID4) -> bool:
     await db.commit()
     return True
 
+async def deassign_devices_by_user(db: AsyncSession, user_uuid: UUID4) -> bool:
+    stmt = (
+        sa_update(DeviceModel)
+        .where(DeviceModel.user_uuid == user_uuid)
+        .values(user_uuid=None)
+    )
+    
+    result = await db.execute(stmt)
+    await db.commit()
+    
+    return result.rowcount > 0
 
 async def get_devices_by_user_uuid(
     db: AsyncSession, user_uuid: UUID4

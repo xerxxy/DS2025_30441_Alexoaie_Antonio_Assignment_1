@@ -93,7 +93,7 @@ services:
     environment:
       DATABASE_URL: "postgresql+asyncpg://postgres:ovid1111@db_auth:5432/credentials_db"
       USER_SERVICE_URL: "http://user-service:8000"
-      JWT_SECRET_KEY: "ALEGE_UN_SECRET_FOARTE_PUTERNIC_AICI_schimba_asta"
+      JWT_SECRET_KEY: "secretul_ala_puternic_rau"
       ALGORITHM: "HS256"
     labels:
       - "traefik.enable=true"
@@ -123,7 +123,7 @@ services:
       - "traefik.http.routers.user-service.middlewares=jwt-val@docker,user-stripprefix@docker"
       - "traefik.http.routers.user-service.priority=10"
 
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=ALEGE_UN_SECRET_FOARTE_PUTERNIC_AICI_schimba_asta"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=secretul_ala_puternic_rau"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.signingMethod=HS256"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.authHeader=true"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.claims=role"
@@ -149,7 +149,7 @@ services:
       - "traefik.http.middlewares.device-stripprefix.stripprefix.prefixes=/api/devices"
       - "traefik.http.routers.device-service.middlewares=jwt-val@docker,device-stripprefix@docker"
       - "traefik.http.routers.device-service.priority=10"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=ALEGE_UN_SECRET_FOARTE_PUTERNIC_AICI_schimba_asta"
+      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=secretul_ala_puternic_rau"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.signingMethod=HS256"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.authHeader=true"
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.claims=role"

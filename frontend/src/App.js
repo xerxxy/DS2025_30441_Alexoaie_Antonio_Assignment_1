@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import apiClient, { setAuthToken } from './api';
 import { jwtDecode } from 'jwt-decode';
 
-// --- Componenta de Login (Neschimbată) ---
 function LoginForm({ onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -45,7 +44,6 @@ function LoginForm({ onLogin }) {
   );
 }
 
-// --- Componenta de Creare User (Neschimbată) ---
 function CreateUserForm({ onUserCreated, onError }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -54,12 +52,11 @@ function CreateUserForm({ onUserCreated, onError }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    onError(''); // Curăță eroarea principală
+    onError(''); 
     setSuccess('');
 
     try {
       const payload = { username, password, role };
-      // Token-ul de admin e deja în apiClient
       await apiClient.post('/api/auth/register', payload, {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -68,7 +65,7 @@ function CreateUserForm({ onUserCreated, onError }) {
       setUsername('');
       setPassword('');
       setRole('client');
-      onUserCreated(); // Reîncarcă lista de useri
+      onUserCreated();
 
     } catch (err) {
       if (err.response && err.response.data && err.response.data.detail) {
@@ -145,7 +142,7 @@ function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(''); // Eroare globală pentru dashboard
+  const [error, setError] = useState('');
 
   const [newDeviceName, setNewDeviceName] = useState('');
   const [newDeviceConsumption, setNewDeviceConsumption] = useState(0);
@@ -153,7 +150,6 @@ function AdminDashboard() {
   const [assignUserUuid, setAssignUserUuid] = useState('');
   const [assignSuccess, setAssignSuccess] = useState('');
 
-  // Funcție centrală pentru a reîncărca toate datele
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -172,12 +168,10 @@ function AdminDashboard() {
     }
   };
 
-  // Preluăm datele la încărcarea componentei
   useEffect(() => {
     fetchData();
   }, []);
 
-  // --- FUNCȚII HANDLER NOI ---
 
   const handleCreateDevice = async (e) => {
     e.preventDefault();
@@ -186,32 +180,33 @@ function AdminDashboard() {
       await apiClient.post('/api/devices', payload);
       setNewDeviceName('');
       setNewDeviceConsumption(0);
-      fetchData(); // Re-actualizăm listele
+      fetchData();
     } catch (err) {
       setError('Eroare la crearea dispozitivului.');
     }
   };
 
-  const handleDeleteUser = async (userUuid, username) => {
-    // Confirmare
-    if (!window.confirm(`Ești sigur că vrei să ștergi utilizatorul ${username}?`)) {
+ const handleDeleteUser = async (userUuid, username) => {
+    if (!window.confirm(`Ești sigur că vrei să ștergi utilizatorul ${username}? Aceasta va de-aloca toate dispozitivele sale.`)) {
       return;
     }
     try {
+      await apiClient.put(`/api/devices/deassign-by-user/${userUuid}`);
       await apiClient.delete(`/api/users/${userUuid}`);
-      fetchData(); // Re-actualizăm listele
+
+      fetchData();
     } catch (err) {
       setError(`Eroare la ștergerea utilizatorului ${username}.`);
+      console.error(err);
     }
   };
-
   const handleDeleteDevice = async (deviceUuid, deviceName) => {
     if (!window.confirm(`Ești sigur că vrei să ștergi dispozitivul ${deviceName}?`)) {
       return;
     }
     try {
       await apiClient.delete(`/api/devices/${deviceUuid}`);
-      fetchData(); // Re-actualizăm listele
+      fetchData();
     } catch (err) {
       setError(`Eroare la ștergerea dispozitivului ${deviceName}.`);
     }
@@ -227,13 +222,12 @@ function AdminDashboard() {
       setAssignSuccess('Dispozitivul a fost alocat cu succes!');
       setAssignDeviceUuid('');
       setAssignUserUuid('');
-      fetchData(); // Re-actualizăm lista de dispozitive
+      fetchData();
     } catch (err) {
       setError('Eroare la alocarea dispozitivului. Verifică UUID-urile.');
     }
   };
 
-  // --- UI-ul Dashboard-ului ---
 
   if (loading) return <p>Se încarcă datele de administrator...</p>;
 
@@ -242,7 +236,6 @@ function AdminDashboard() {
       <h1>Admin Dashboard</h1>
       {error && <p style={{ color: 'red' }}>{error}</p>}
       
-      {/* Secțiunea de Creare (User + Device) */}
       <CreateUserForm onUserCreated={fetchData} onError={setError} />
       
       <div style={{ border: '1px solid #ccc', padding: '10px', marginTop: '20px' }}>
@@ -254,7 +247,6 @@ function AdminDashboard() {
         </form>
       </div>
 
-      {/* --- SECȚIUNE NOUĂ: Asocieri --- */}
       <div style={{ border: '1px solid #ccc', padding: '10px', marginTop: '20px' }}>
         <h3>Asociere Dispozitiv</h3>
         <p>Copiază UUID-urile din listele de mai jos.</p>
@@ -268,7 +260,6 @@ function AdminDashboard() {
       
       <hr style={{marginTop: '20px'}} />
 
-      {/* Secțiunea de Listare (cu butoane de Ștergere) */}
       <h2>Toți Utilizatorii</h2>
       {users.length === 0 ? <p>Niciun utilizator înregistrat.</p> : (
         <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
@@ -277,7 +268,6 @@ function AdminDashboard() {
               {user.username} ({user.role})
               <br/>
               <small>UUID: {user.uuid}</small>
-              {/* Nu lăsăm admin-ul să se auto-șteargă (ca protecție) */}
               {user.role !== 'admin' && (
                 <button 
                   onClick={() => handleDeleteUser(user.uuid, user.username)} 

@@ -35,6 +35,7 @@ app = FastAPI(
     title="Authentication Microservice",
     description="Gestionează înregistrarea, logarea și emiterea de token-uri.",
     version="1.0",
+    docs_url="/api-docs",
     lifespan=lifespan,
 )
 
