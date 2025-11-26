@@ -263,4 +263,4 @@ Scenario B — Viewing Energy Charts
 
 ### Deployment Diagram
 
-![Deployment Diagram](./images/diagram_ass2.png)
+![Deployment Diagram](./images/ass2_diagram.png)
