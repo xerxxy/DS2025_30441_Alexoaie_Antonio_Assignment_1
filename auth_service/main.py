@@ -7,7 +7,7 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from contextlib import asynccontextmanager
-
+from rabbitmq_producer import send_register_event # <--- NEW IMPORT
 from config import settings
 from db.database import get_db, create_db_tables
 import db.crud as crud
@@ -62,7 +62,7 @@ async def register_user(
     request: RegisterRequest,
     db: AsyncSession = Depends(get_db),
 ):
-
+    # 1. Validation (Keep this HTTP check to ensure uniqueness)
     existing_user = await get_user_by_username(request.username)
     if existing_user:
         raise HTTPException(
@@ -73,37 +73,20 @@ async def register_user(
     new_uuid = uuid.uuid4()
     hashed_password = security.get_password_hash(request.password)
 
-    user_data = UserCreateInternal(
-        uuid=new_uuid, username=request.username, role=request.role
-    )
-
-    async with httpx.AsyncClient() as client:
-        try:
-            url = f"{settings.USER_SERVICE_URL}/"
-
-            response = await client.post(url, json=user_data.model_dump(mode="json"))
-
-            if response.status_code != 201:
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"Error creating user {response.text}",
-                )
-
-        except httpx.RequestError as e:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"User service not available {e}",
-            )
-
+    # 2. Save Credentials LOCALLY first
     try:
         await crud.create_credential(db, uuid=new_uuid, hashed_password=hashed_password)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"User created but failed to create credentials: {e}",
+            detail=f"Failed to create credentials: {e}",
         )
 
-    return {"message": "User successfully registered", "uuid": new_uuid}
+    # 3. Publish Event (Decoupled Creation)
+    # We NO LONGER call client.post(settings.USER_SERVICE_URL...)
+    send_register_event(new_uuid, request.username, request.role)
+
+    return {"message": "User registered successfully", "uuid": new_uuid}
 
 
 @app.post("/login", response_model=LoginResponse)

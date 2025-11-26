@@ -12,3 +12,4 @@ passlib
 python-jose[cryptography]
 httpx
 python-multipart
+pika

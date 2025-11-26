@@ -7,6 +7,7 @@ from db.database import get_db, create_db_tables
 from schemas import Device, DeviceCreate, DeviceUpdate, DeviceAssign
 import db.crud as crud
 
+from rabbitmq_producer import send_device_event
 
 async def get_current_user_role(x_user_role: Optional[str] = Header(None)) -> str:
     if not x_user_role:
@@ -103,6 +104,13 @@ async def create_device_endpoint(
     admin_check: bool = Depends(is_admin),
 ):
     new_device = await crud.create_device(db, device.model_dump())
+    
+    send_device_event(
+        device_id=new_device.uuid, 
+        user_id=new_device.user_uuid, 
+        action="CREATE"
+    )
+
     return new_device
 
 
@@ -174,6 +182,11 @@ async def delete_device_endpoint(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Device not found"
         )
+    
+    send_device_event(
+        device_id=device_uuid, 
+        user_id=None, 
+        action="DELETE"
+    )
+    
     return
-
-

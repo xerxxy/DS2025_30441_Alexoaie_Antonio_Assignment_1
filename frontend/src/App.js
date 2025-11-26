@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import apiClient, { setAuthToken } from './api';
 import { jwtDecode } from 'jwt-decode';
+import EnergyChart from './EnergyChart';
 
 function LoginForm({ onLogin }) {
   const [username, setUsername] = useState('');
@@ -101,6 +102,9 @@ function ClientDashboard() {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  
+  // State to track which device's chart is currently open
+  const [selectedDeviceId, setSelectedDeviceId] = useState(null);
 
   useEffect(() => {
     const fetchDevices = async () => {
@@ -118,6 +122,14 @@ function ClientDashboard() {
     fetchDevices();
   }, []);
 
+  const toggleChart = (uuid) => {
+    if (selectedDeviceId === uuid) {
+      setSelectedDeviceId(null); // Close if already open
+    } else {
+      setSelectedDeviceId(uuid); // Open this one
+    }
+  };
+
   if (loading) return <p>Se încarcă dispozitivele...</p>;
   if (error) return <p style={{ color: 'red' }}>{error}</p>;
 
@@ -126,13 +138,40 @@ function ClientDashboard() {
       <h1>Dashboard Client</h1>
       <h2>Dispozitivele Mele</h2>
       {devices.length === 0 ? <p>Nu ai niciun dispozitiv alocat.</p> : (
-        <ul>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {devices.map((device) => (
-            <li key={device.uuid}>
-              <strong>{device.name}</strong> (Consum Max: {device.max_consumption})
-            </li>
+            <div key={device.uuid} style={{ border: '1px solid #ccc', padding: '15px', borderRadius: '5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h3>{device.name || device.description}</h3>
+                  <p>Adresa: {device.address}</p>
+                  <p>Consum Maxim: <strong>{device.max_hourly_energy_consumption} kWh</strong></p>
+                </div>
+                
+                {/* --- THIS IS THE BUTTON YOU ARE MISSING --- */}
+                <button 
+                  onClick={() => toggleChart(device.uuid)}
+                  style={{ 
+                    padding: '8px 16px', 
+                    backgroundColor: selectedDeviceId === device.uuid ? '#dc3545' : '#007bff', 
+                    color: 'white', 
+                    border: 'none', 
+                    borderRadius: '4px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {selectedDeviceId === device.uuid ? 'Ascunde Grafic' : 'Vezi Grafic'}
+                </button>
+                {/* ------------------------------------------ */}
+              </div>
+
+              {/* Conditionally render the chart component inside the device card */}
+              {selectedDeviceId === device.uuid && (
+                <EnergyChart deviceId={device.uuid} />
+              )}
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

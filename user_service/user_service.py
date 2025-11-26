@@ -5,16 +5,20 @@ from db.database import get_db, create_db_tables
 from schemas import User, UserCreate, UserUpdate, UUID4
 import db.crud as crud
 from contextlib import asynccontextmanager
-
+import threading
+from listener import start_consuming
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("USER-SERVICE: start")
     await create_db_tables()
-    print("USER-SERVICE: tables created")
+    
+    t = threading.Thread(target=start_consuming, daemon=True)
+    t.start()
+    
+    print("USER-SERVICE: tables created & listener started")
     yield
     print("USER-SERVICE: stop")
-
 
 app = FastAPI(
     title="User Management Microservice",

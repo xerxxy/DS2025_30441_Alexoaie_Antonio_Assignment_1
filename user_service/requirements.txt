@@ -6,3 +6,5 @@ sqlalchemy
 asyncpg
 databases
 python-dotenv
+pika
+psycopg2-binary
