@@ -20,10 +20,16 @@ def run():
     print(f"Virtual Start Time: {current_sim_time}")
     
     while True:
+        if random.random() < 0.2:
+            value = random.uniform(15.0, 20.0) 
+            print(" [Sim] ⚡ SPIKE GENERATED!")
+        else:
+            value = random.uniform(1.0, 3.0) 
+
         measurement = {
             "timestamp": int(current_sim_time.timestamp()), 
             "device_id": DEVICE_ID,
-            "measurement_value": round(random.uniform(0.1, 2.0), 3)
+            "measurement_value": round(value, 3)
         }
         
         try:
