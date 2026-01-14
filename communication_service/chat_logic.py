@@ -1,7 +1,7 @@
 import os
 from groq import Groq
 
-API_KEY = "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"
+API_KEY = ""
 client = None
 
 if API_KEY:
