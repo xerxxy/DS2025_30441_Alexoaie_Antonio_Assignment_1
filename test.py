@@ -1,6 +1,6 @@
 from groq import Groq
 import os
-API_KEY = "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"
+API_KEY = ""
 if not API_KEY or API_KEY.startswith("gsk_...") is False:
     pass 
 
