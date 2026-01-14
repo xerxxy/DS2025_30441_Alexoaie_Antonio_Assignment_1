@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import apiClient, { setAuthToken } from './api';
 import { jwtDecode } from 'jwt-decode';
 import EnergyChart from './EnergyChart';
+import ChatWidget from './ChatWidget';
+import AdminChatPanel from './AdminChatPanel';
+
 
 function LoginForm({ onLogin }) {
   const [username, setUsername] = useState('');
@@ -173,6 +176,7 @@ function ClientDashboard() {
           ))}
         </div>
       )}
+      <ChatWidget />
     </div>
   );
 }
@@ -343,6 +347,7 @@ function AdminDashboard() {
           ))}
         </ul>
       )}
+      <AdminChatPanel allUsers={users} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-# DS2025_Group_LastName_FirstName_Assignment_1
+# DS2025 Assignment 1
 
 ## Energy Management System
 
@@ -39,7 +39,7 @@ The solution consists of **9 running Docker containers**:
 * **Database:** PostgreSQL (x3)
 * **Containerization:** Docker & Docker Compose
 
-# DS2025_Group_LastName_FirstName_Assignment_2
+# DS2025 Assignment 2
 
 
 Group: [Your Group]
@@ -154,7 +154,7 @@ You will see a bar chart populating with energy data.
 Note: The simulator uses Time Acceleration (10 minutes of simulated time every 2 real seconds).
 
 
-# DS2025_Group_LastName_FirstName_Assignment_2
+# DS2025 Assignment 2
 
 ## Group
 [Your Group]
@@ -174,7 +174,7 @@ Note: The simulator uses Time Acceleration (10 minutes of simulated time every 2
 
 ## Project Overview
 This project implements an Energy Management System using a microservices architecture with event-driven communication (RabbitMQ). Admins manage users and devices; Clients view real-time and historical energy consumption. When a device is created, a simulator container is automatically spawned to generate sensor data.
-
+![Deployment Diagram](./images/ass2_diagram.png)
 ## Architecture
 Key components:
 - Traefik — Reverse proxy / API gateway
@@ -263,4 +263,12 @@ Scenario B — Viewing Energy Charts
 
 ### Deployment Diagram
 
-![Deployment Diagram](./images/ass2_diagram.png)
+
+
+
+# DS2025 Assignment 3
+## Communication, Monitoring & Simulation
+
+This update introduces a real-time WebSocket communication layer, enhanced device monitoring with alert triggers, and a "time-travel" simulator for generating testing data.
+
+![Deployment Diagram](./images/uml_diag.png)

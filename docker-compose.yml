@@ -209,11 +209,36 @@ services:
       - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.payloadHeaders.X-User-Role=role"
     networks:
       - ds_net
+  communication-service:
+    build: ./communication_service
+    container_name: communication_service
+    environment:
+      - GEMINI_API_KEY=your_api_key_here
+    networks:
+      - ds_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.communication.rule=Host(`localhost`) && PathPrefix(`/ws`)"
+      - "traefik.http.services.communication.loadbalancer.server.port=8000"
+      - "traefik.enable=true"
+      - "traefik.http.routers.communication.rule=PathPrefix(`/ws`)"
+      - "traefik.http.services.communication.loadbalancer.server.port=8000"
+  load-balancer:
+    build: ./load_balancer
+    container_name: load_balancer
+    restart: always
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      - rabbitmq
+    networks:
+      - ds_net
 
-  monitoring-service:
+  monitoring-service-1:
     build: 
       context: ./monitoring_service 
       dockerfile: Dockerfile
+    container_name: monitoring_service_1
     restart: always
     depends_on:
       db_monitoring:
@@ -224,24 +249,52 @@ services:
       DATABASE_URL: "postgresql://postgres:ovid1111@db_monitoring:5432/monitoring_db"
       RABBITMQ_HOST: "rabbitmq"
       DOCKER_NETWORK_NAME: "distributed_systems_network"
+      DATA_QUEUE: "ingest_queue_1"  
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.monitor-service.rule=Host(`localhost`) && PathPrefix(`/api/monitoring`)"
-      - "traefik.http.services.monitor-service.loadbalancer.server.port=80" 
-      - "traefik.http.middlewares.monitor-stripprefix.stripprefix.prefixes=/api/monitoring"
-      - "traefik.http.routers.monitor-service.middlewares=jwt-val@docker,monitor-stripprefix@docker"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.secret=secretul_ala_puternic_rau"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.signingMethod=HS256"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.authHeader=true"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.claims=role"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.requiredClaim.role=admin,client,Admin,Client,Administrator"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.payloadHeaders.X-User-Uuid=uuid"
-      - "traefik.http.middlewares.jwt-val.plugin.jwtValidation.payloadHeaders.X-User-Role=role"
     networks:
       - ds_net
 
+  monitoring-service-2:
+    build: 
+      context: ./monitoring_service 
+      dockerfile: Dockerfile
+    container_name: monitoring_service_2
+    restart: always
+    depends_on:
+      db_monitoring:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:ovid1111@db_monitoring:5432/monitoring_db"
+      RABBITMQ_HOST: "rabbitmq"
+      DOCKER_NETWORK_NAME: "distributed_systems_network"
+      DATA_QUEUE: "ingest_queue_2" 
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ds_net
+  monitoring-service-3:
+    build: 
+      context: ./monitoring_service 
+      dockerfile: Dockerfile
+    container_name: monitoring_service_3
+    restart: always
+    depends_on:
+      db_monitoring:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:ovid1111@db_monitoring:5432/monitoring_db"
+      RABBITMQ_HOST: "rabbitmq"
+      DOCKER_NETWORK_NAME: "distributed_systems_network"
+      DATA_QUEUE: "ingest_queue_3"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ds_net
 volumes:
   postgres_data:
   device_db_data:

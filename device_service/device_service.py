@@ -105,14 +105,14 @@ async def create_device_endpoint(
 ):
     new_device = await crud.create_device(db, device.model_dump())
     
-    send_device_event(
-        device_id=new_device.uuid, 
-        user_id=new_device.user_uuid, 
-        action="CREATE"
-    )
+    # send_device_event(
+    #     device_id=new_device.uuid, 
+    #     user_id=new_device.user_uuid, 
+    #     action="CREATE",
+    #     max_consumption=new_device.max_consumption
+    # )
 
     return new_device
-
 
 @app.get("/all", response_model=List[Device], tags=["Device CRUD (Admin)"])
 async def read_all_devices_endpoint(
@@ -127,7 +127,8 @@ async def assign_device_endpoint(
     assignment: DeviceAssign,
     db: AsyncSession = Depends(get_db),
     admin_check: bool = Depends(is_admin),
-):
+):  
+    print("Received assignment request:")
     updated_device = await crud.assign_device_to_user(
         db, device_uuid, assignment.user_uuid
     )
@@ -135,8 +136,16 @@ async def assign_device_endpoint(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Dispozitivul nu a fost găsit"
         )
-    return updated_device
+    print(f" [x] Device {device_uuid} assigned to User {assignment.user_uuid}")
+    send_device_event(
+        device_id=updated_device.uuid,
+        user_id=updated_device.user_uuid,
+        action="CREATE", 
+        max_consumption=updated_device.max_consumption
+    )
+    print(f" [x] Sent SYNC update for assignment: Dev {updated_device.uuid} -> User {updated_device.user_uuid}")
 
+    return updated_device
 
 @app.get("/{device_uuid}", response_model=Device, tags=["Device CRUD (Admin)"])
 async def read_device_endpoint(
